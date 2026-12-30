@@ -35,6 +35,9 @@ public abstract class RecipeManagerMixin {
                         if (DoAddonExpectPlatform.isModLoaded(modConvertorTuple.getA())) {
                             JsonObject recipe = modConvertorTuple.getB().generate(jsonRecipe);
                             if (recipe==null) continue;
+                            for (String key : List.of("neoforge:conditions", "fabric:load_conditions")) {
+                                if (jsonRecipe.has(key)) recipe.add(key, jsonRecipe.get(key));
+                            }
 
                             tMap.put(
                                 //Example generated ResourceLocation: "letsdocompat:create/crafting_bowl/butter"

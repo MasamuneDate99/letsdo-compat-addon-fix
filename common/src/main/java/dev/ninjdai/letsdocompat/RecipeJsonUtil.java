@@ -1,6 +1,7 @@
 package dev.ninjdai.letsdocompat;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,15 +17,24 @@ import java.util.Map;
 public final class RecipeJsonUtil {
     public static final Map<String, List<Tuple<String, RecipeConvertor>>> RECIPE_CONVERSION_MAP = new HashMap<>();
 
+    private static JsonElement toStack(JsonElement element) {
+        if (element == null || !element.isJsonObject()) return element;
+        JsonObject stack = element.getAsJsonObject();
+        if (stack.has("id") || !stack.has("item")) return stack;
+        JsonObject copy = stack.deepCopy();
+        copy.add("id", copy.remove("item"));
+        return copy;
+    }
+
     public static final RecipeConvertor generateFDCookingPotFromLDCookingPot = (ldRecipe) -> {
         JsonObject FDCookingPotRecipe = new JsonObject();
         FDCookingPotRecipe.add("type", new JsonPrimitive("farmersdelight:cooking"));
         FDCookingPotRecipe.add("recipe_book_tab", new JsonPrimitive("meals"));
         FDCookingPotRecipe.add("ingredients", ldRecipe.getAsJsonArray("ingredients"));
-        if (ldRecipe.has("container") && ldRecipe.getAsJsonPrimitive("requireContainer").getAsBoolean()) {
-            FDCookingPotRecipe.add("container", ldRecipe.get("container"));
+        if (ldRecipe.has("container") && ldRecipe.has("requireContainer") && ldRecipe.getAsJsonPrimitive("requireContainer").getAsBoolean()) {
+            FDCookingPotRecipe.add("container", toStack(ldRecipe.get("container")));
         }
-        FDCookingPotRecipe.add("result", ldRecipe.get("result"));
+        FDCookingPotRecipe.add("result", toStack(ldRecipe.get("result")));
 
         return FDCookingPotRecipe;
     };
@@ -36,9 +46,11 @@ public final class RecipeJsonUtil {
         letsDoCookingPotRecipe.add("ingredients", fdRecipe.getAsJsonArray("ingredients"));
         if (fdRecipe.has("container")) {
             letsDoCookingPotRecipe.add("requireContainer", new JsonPrimitive(true));
-            letsDoCookingPotRecipe.add("container", fdRecipe.get("container"));
+            letsDoCookingPotRecipe.add("container", toStack(fdRecipe.get("container")));
         } else {
-            ResourceLocation resultLocation = ResourceLocation.parse(fdRecipe.getAsJsonObject("result").get("id").getAsString());
+            JsonElement result = toStack(fdRecipe.get("result"));
+            if (result == null || !result.isJsonObject() || !result.getAsJsonObject().has("id")) return null;
+            ResourceLocation resultLocation = ResourceLocation.parse(result.getAsJsonObject().get("id").getAsString());
             if (BuiltInRegistries.ITEM.containsKey(resultLocation)) {
                 Item i = BuiltInRegistries.ITEM.get(resultLocation);
                 if (i.hasCraftingRemainingItem()) {
@@ -55,7 +67,7 @@ public final class RecipeJsonUtil {
                 return null;
             }
         }
-        letsDoCookingPotRecipe.add("result", fdRecipe.get("result"));
+        letsDoCookingPotRecipe.add("result", toStack(fdRecipe.get("result")));
         letsDoCookingPotRecipe.add("requiresLearning", new JsonPrimitive(false));
 
         return letsDoCookingPotRecipe;
